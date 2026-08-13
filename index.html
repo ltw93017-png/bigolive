@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAPD 版本时间节点</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 16px;
+            background: #f5f7fa;
+            font-family:
+                "Microsoft YaHei",
+                "PingFang SC",
+                Arial,
+                sans-serif;
+            color: #1f2937;
+        }
+
+        .card {
+            max-width: 520px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .version {
+            padding: 5px 10px;
+            border-radius: 6px;
+            background: #eef4ff;
+            color: #1677ff;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .timeline {
+            position: relative;
+        }
+
+        .item {
+            position: relative;
+            padding-left: 28px;
+            padding-bottom: 22px;
+        }
+
+        .item:last-child {
+            padding-bottom: 0;
+        }
+
+        .item::before {
+            content: "";
+            position: absolute;
+            left: 7px;
+            top: 20px;
+            bottom: -2px;
+            width: 2px;
+            background: #e5e7eb;
+        }
+
+        .item:last-child::before {
+            display: none;
+        }
+
+        .dot {
+            position: absolute;
+            left: 0;
+            top: 4px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #d9d9d9;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 0 1px #d9d9d9;
+        }
+
+        .item.active .dot {
+            background: #1677ff;
+            box-shadow: 0 0 0 1px #1677ff;
+        }
+
+        .item.done .dot {
+            background: #52c41a;
+            box-shadow: 0 0 0 1px #52c41a;
+        }
+
+        .label {
+            font-size: 13px;
+            color: #8c8c8c;
+            margin-bottom: 4px;
+        }
+
+        .date {
+            font-size: 17px;
+            font-weight: 600;
+            color: #262626;
+        }
+
+        .sub {
+            margin-top: 4px;
+            font-size: 12px;
+            color: #999;
+        }
+
+        .status {
+            margin-top: 22px;
+            padding: 14px;
+            border-radius: 8px;
+            background: #f7f8fa;
+        }
+
+        .status-title {
+            font-size: 12px;
+            color: #8c8c8c;
+            margin-bottom: 5px;
+        }
+
+        .status-value {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .footer {
+            margin-top: 18px;
+            padding-top: 12px;
+            border-top: 1px solid #f0f0f0;
+            color: #999;
+            font-size: 11px;
+            text-align: right;
+        }
+
+        .error {
+            padding: 20px;
+            text-align: center;
+            color: #ff4d4f;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="card" id="app">
+    <div class="header">
+        <div class="title">版本时间节点</div>
+        <div class="version" id="version">V6.53</div>
+    </div>
+
+    <div class="timeline">
+
+        <div class="item" id="mergeItem">
+            <div class="dot"></div>
+            <div class="label">代码截至合入</div>
+            <div class="date" id="mergeDate">-</div>
+            <div class="sub">固定时间：下午 15:00</div>
+        </div>
+
+        <div class="item" id="crossItem">
+            <div class="dot"></div>
+            <div class="label">集中交叉</div>
+            <div class="date" id="crossDate">-</div>
+            <div class="sub">按照版本工作日规则计算</div>
+        </div>
+
+        <div class="item" id="releaseItem">
+            <div class="dot"></div>
+            <div class="label">封版</div>
+            <div class="date" id="releaseDate">-</div>
+            <div class="sub">集中交叉结束后封版</div>
+        </div>
+
+    </div>
+
+    <div class="status">
+        <div class="status-title">当前阶段</div>
+        <div class="status-value" id="status">计算中...</div>
+    </div>
+
+    <div class="status">
+        <div class="status-title">距离封版</div>
+        <div class="status-value" id="remaining">计算中...</div>
+    </div>
+
+    <div class="footer">
+        自动计算 · 中国工作日历
+    </div>
+</div>
+
+
+<script>
+
+/* ============================================================
+   1. 历史版本数据
+   ============================================================
+
+   这里先把你提供的历史数据作为“基准数据”。
+
+   后续真正上线时，可以继续扩充。
+============================================================ */
+
+const VERSION_HISTORY = {
+
+    "V6.51": {
+        merge: "2025-07-02"
+    },
+
+    "V6.52": {
+        merge: "2025-07-22"
+    },
+
+    "V6.53": {
+        merge: "2025-08-11"
+    }
+};
+
+
+/* ============================================================
+   2. 中国工作日历
+   ============================================================
+
+   注意：
+   不能简单使用：
+       周一～周五 = 工作日
+
+   因为中国存在：
+       法定节假日
+       调休
+       周末补班
+
+   这里先维护 2025 年和 2026 年。
+============================================================ */
+
+const HOLIDAYS = new Set([
+
+    // =========================
+    // 2025
+    // =========================
+
+    "2025-01-01",
+
+    // 春节
+    "2025-01-28",
+    "2025-01-29",
+    "2025-01-30",
+    "2025-01-31",
+    "2025-02-01",
+    "2025-02-02",
+    "2025-02-03",
+    "2025-02-04",
+
+    // 清明
+    "2025-04-04",
+    "2025-04-05",
+    "2025-04-06",
+
+    // 劳动节
+    "2025-05-01",
+    "2025-05-02",
+    "2025-05-03",
+    "2025-05-04",
+    "2025-05-05",
+
+    // 端午
+    "2025-05-31",
+    "2025-06-01",
+    "2025-06-02",
+
+    // 国庆、中秋
+    "2025-10-01",
+    "2025-10-02",
+    "2025-10-03",
+    "2025-10-04",
+    "2025-10-05",
+    "2025-10-06",
+    "2025-10-07",
+    "2025-10-08",
+
+
+    // =========================
+    // 2026
+    // =========================
+
+    "2026-01-01",
+
+    // 下面的 2026 节假日可以继续按照公司实际工作日历维护
+
+]);
+
+
+/*
+ * 调休补班
+ *
+ * 如果一个周六/周日被国务院安排为工作日，
+ * 就放到 WORKDAYS 里面。
+ */
+const WORKDAYS = new Set([
+
+    // 2025 示例
+    // 根据你们公司实际工作安排继续补充
+
+]);
+
+
+/* ============================================================
+   3. 日期工具
+============================================================ */
+
+function dateKey(date) {
+
+    const y = date.getFullYear();
+
+    const m = String(date.getMonth() + 1)
+        .padStart(2, "0");
+
+    const d = String(date.getDate())
+        .padStart(2, "0");
+
+    return `${y}-${m}-${d}`;
+}
+
+
+/* ============================================================
+   4. 判断中国工作日
+============================================================ */
+
+function isWorkday(date) {
+
+    const key = dateKey(date);
+
+    // 调休补班优先
+    if (WORKDAYS.has(key)) {
+        return true;
+    }
+
+    // 法定节假日
+    if (HOLIDAYS.has(key)) {
+        return false;
+    }
+
+    const day = date.getDay();
+
+    // 周六、周日
+    if (day === 0 || day === 6) {
+        return false;
+    }
+
+    return true;
+}
+
+
+/* ============================================================
+   5. 获取下一个工作日
+============================================================ */
+
+function nextWorkday(date) {
+
+    const result = new Date(date);
+
+    do {
+
+        result.setDate(result.getDate() + 1);
+
+    } while (!isWorkday(result));
+
+    return result;
+}
+
+
+/* ============================================================
+   6. 增加 N 个工作日
+============================================================ */
+
+function addWorkdays(date, days) {
+
+    const result = new Date(date);
+
+    let count = 0;
+
+    while (count < days) {
+
+        result.setDate(result.getDate() + 1);
+
+        if (isWorkday(result)) {
+            count++;
+        }
+    }
+
+    return result;
+}
+
+
+/* ============================================================
+   7. 日期格式化
+============================================================ */
+
+function formatDate(date) {
+
+    return `${date.getFullYear()}/` +
+           `${String(date.getMonth() + 1).padStart(2, "0")}/` +
+           `${String(date.getDate()).padStart(2, "0")}`;
+}
+
+
+/* ============================================================
+   8. 根据代码截至合入时间计算三个节点
+============================================================ */
+
+function calculateVersion(mergeDateString) {
+
+    const mergeDate = new Date(
+        `${mergeDateString}T15:00:00`
+    );
+
+
+    /*
+     * 集中交叉：
+     * 代码截至合入后的第一个工作日
+     */
+    const crossStart = nextWorkday(mergeDate);
+
+
+    /*
+     * 集中交叉：
+     * 持续 3 个工作日
+     *
+     * crossStart = 第 1 天
+     * +2 工作日 = 第 3 天
+     */
+    const crossEnd = addWorkdays(
+        crossStart,
+        2
+    );
+
+
+    /*
+     * 封版：
+     * 默认等于集中交叉结束
+     */
+    const releaseDate = new Date(crossEnd);
+
+
+    return {
+
+        mergeDate,
+
+        crossStart,
+
+        crossEnd,
+
+        releaseDate
+    };
+}
+
+
+/* ============================================================
+   9. 获取当前版本
+============================================================ */
+
+function getCurrentVersion() {
+
+    /*
+     * 第一版先固定 V6.53。
+     *
+     * 后面可以改成：
+     *
+     * URL:
+     * ?version=V6.54
+     *
+     * 或者直接从 TAPD 上下文获取版本信息。
+     */
+
+    const params = new URLSearchParams(
+        window.location.search
+    );
+
+    return params.get("version") || "V6.53";
+}
+
+
+/* ============================================================
+   10. 判断当前阶段
+============================================================ */
+
+function getCurrentStage(data) {
+
+    const now = new Date();
+
+    if (now < data.mergeDate) {
+
+        return "代码合入前";
+
+    }
+
+    if (
+        now >= data.mergeDate &&
+        now < data.crossStart
+    ) {
+
+        return "代码截至合入";
+
+    }
+
+    if (
+        now >= data.crossStart &&
+        now <= data.crossEnd
+    ) {
+
+        return "集中交叉";
+
+    }
+
+    if (
+        now > data.crossEnd &&
+        now <= data.releaseDate
+    ) {
+
+        return "封版";
+
+    }
+
+    return "已封版";
+}
+
+
+/* ============================================================
+   11. 计算距离封版还有多少工作日
+============================================================ */
+
+function countWorkdays(fromDate, toDate) {
+
+    const start = new Date(fromDate);
+
+    const end = new Date(toDate);
+
+    let count = 0;
+
+    while (start < end) {
+
+        start.setDate(start.getDate() + 1);
+
+        if (isWorkday(start)) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+
+/* ============================================================
+   12. 页面渲染
+============================================================ */
+
+function render() {
+
+    const version = getCurrentVersion();
+
+    const versionData =
+        VERSION_HISTORY[version];
+
+
+    /*
+     * 如果没有历史数据
+     */
+    if (!versionData) {
+
+        document.getElementById("app").innerHTML = `
+            <div class="error">
+                暂未配置 ${version} 的版本数据
+            </div>
+        `;
+
+        return;
+    }
+
+
+    const data =
+        calculateVersion(versionData.merge);
+
+
+    /*
+     * 版本号
+     */
+    document.getElementById("version")
+        .innerText = version;
+
+
+    /*
+     * 三个时间节点
+     */
+    document.getElementById("mergeDate")
+        .innerText =
+        `${formatDate(data.mergeDate)} 15:00`;
+
+
+    document.getElementById("crossDate")
+        .innerText =
+        `${formatDate(data.crossStart)} ～ ` +
+        `${formatDate(data.crossEnd)}`;
+
+
+    document.getElementById("releaseDate")
+        .innerText =
+        formatDate(data.releaseDate);
+
+
+    /*
+     * 当前阶段
+     */
+    const stage =
+        getCurrentStage(data);
+
+    document.getElementById("status")
+        .innerText = stage;
+
+
+    /*
+     * 距离封版
+     */
+    const now = new Date();
+
+    if (now < data.releaseDate) {
+
+        const remaining =
+            countWorkdays(
+                now,
+                data.releaseDate
+            );
+
+        document.getElementById("remaining")
+            .innerText =
+            `${remaining} 个工作日`;
+
+    } else {
+
+        document.getElementById("remaining")
+            .innerText =
+            "已封版";
+    }
+
+
+    /*
+     * 状态点
+     */
+    if (now >= data.mergeDate) {
+
+        document.getElementById("mergeItem")
+            .classList.add("done");
+    }
+
+    if (now >= data.crossStart) {
+
+        document.getElementById("crossItem")
+            .classList.add("active");
+    }
+
+    if (now >= data.releaseDate) {
+
+        document.getElementById("releaseItem")
+            .classList.add("done");
+    }
+}
+
+
+/* ============================================================
+   13. 启动
+============================================================ */
+
+render();
+
+
+/*
+ * 每分钟刷新一次
+ */
+setInterval(render, 60 * 1000);
+
+</script>
+
+</body>
+</html>
